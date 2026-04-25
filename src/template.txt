@@ -1,5 +1,6 @@
-Similar images show
+Các ảnh tương tự thể hiện:
 
 ||
 
-This image shows 
+Gợi ý phụ - Thực thể: {ENTITIES}. Hành động: {ACTIONS}.
+Với góc nhìn trên, ảnh này thể hiện:

@@ -1,15 +1,26 @@
-datasets==2.4.0
-faiss-gpu==1.7.2
-h5py==3.7.0
-huggingface-hub==0.8.1
-pandas==1.4.3
-Pillow==9.2.0
-pyarrow==9.0.0
-pyparsing==3.0.9
-PyYAML==6.0
-tokenizers==0.12.1
-torch==1.12.1
-torchaudio==0.12.1
-torchvision==0.13.1
-tqdm==4.64.0
-transformers==4.21.1
+# Core Dependencies
+datasets
+faiss-cpu
+h5py>=3.8.0
+huggingface-hub
+pandas>=1.5.0
+Pillow
+pyarrow>=10.0.0
+pyparsing
+PyYAML
+tokenizers>=0.13.3
+transformers>=4.26.0
+tqdm
+matplotlib
+
+# Computer Vision & Detection
+ultralytics
+
+# Machine Learning Framework (PyTorch)
+--extra-index-url https://download.pytorch.org/whl/cu121
+torch==2.2.2+cu121
+torchvision==0.17.2+cu121
+torchaudio==2.2.2+cu121
+
+# Note: Install CLIP manually via:
+# pip install git+https://github.com/openai/CLIP.git

@@ -175,7 +175,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='Model Training')
     parser.add_argument("--images_dir", type=str, default="data/images/", help="Directory where input image features are stored")
     parser.add_argument("--features_path", type=str, default='features/val.hdf5', help="H5 file with cached input image features")
-    parser.add_argument("--annotations_path", type=str, default="data/dataset_coco.json", help="JSON file with annotations in Karpathy splits")
+    parser.add_argument("--annotations_path", type=str, default="data/Newannotations/dataset_coco_vi.json", help="JSON file with annotations in Karpathy splits")
         
     parser.add_argument("--model_path", type=str, default=None, help="Path to model to use for inference")
     parser.add_argument("--checkpoint_path", type=str, default=None, help="Path to checkpoint to use for inference; If not specified, will infer with all checkpoints")
@@ -183,12 +183,12 @@ if __name__ == '__main__':
     parser.add_argument("--infer_test", action="store_true", default=False, help="Use test data instead of val data")
 
     parser.add_argument("--encoder_name", type=str, default="openai/clip-vit-base-patch32", help="Encoder name as found of HuggingFace or stored locally")
-    parser.add_argument("--decoder_name", type=str, default="gpt2", help="Decoder name as found of HuggingFace or stored locally")
+    parser.add_argument("--decoder_name", type=str, default="NlpHUST/gpt2-vietnamese", help="Decoder name as found of HuggingFace or stored locally")
 
     parser.add_argument("--disable_rag", action="store_true", default=False, help="Disable retrieval augmentation or not")
     parser.add_argument("--k", type=int, default=4, help="Number of retrieved captions to use in prefix")
     parser.add_argument("--retrieval_encoder", type=str, default="RN50x64", help="Visual encoder used for retieving captions")
-    parser.add_argument("--captions_path", type=str, default="data/retrieved_caps_resnet50x64.json", help="JSON file with retrieved captions")
+    parser.add_argument("--captions_path", type=str, default="data/retrieved_caps_vitb32.json", help="JSON file with retrieved captions")
     parser.add_argument("--template_path", type=str, default="src/template.txt", help="TXT file with template")
 
     parser.add_argument("--batch_size", type=int, default=64, help="Batch size; only matter if evaluating a norag model")

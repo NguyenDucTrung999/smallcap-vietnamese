@@ -1,54 +1,110 @@
 import os
-import sys
-import pandas as pd
 import json
+import pandas as pd
 from tqdm import tqdm 
 from PIL import Image
 import torch
-from multiprocessing import Pool
 import h5py
-from transformers import logging
-from transformers import CLIPFeatureExtractor, CLIPVisionModel
+from transformers import logging, CLIPImageProcessor, CLIPVisionModel
+
 logging.set_verbosity_error()
 
-data_dir = 'data/images/'
+# --- CẤU HÌNH ---
+data_dir = 'D:/Project_github/SmallCap/smallcap/data/images/' 
+# Additional source for images (where test2017 is located)
+alt_data_dir = 'D:/Project_github/SmallCap/DataPreprocessing/UIT-ViIC-20200417T021508Z-001/'
 features_dir = 'features/'
+if not os.path.exists(features_dir):
+    os.makedirs(features_dir)
+
+# File JSON đã convert (Merged)
+merged_json_path = 'D:/Project_github/SmallCap/smallcap/data/Newannotations/dataset_coco_vi.json'
 
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+print(f"Device: {device}")
 
 encoder_name = 'openai/clip-vit-base-patch32'
-feature_extractor = CLIPFeatureExtractor.from_pretrained(encoder_name) 
+feature_extractor = CLIPImageProcessor.from_pretrained(encoder_name) 
 clip_encoder = CLIPVisionModel.from_pretrained(encoder_name).to(device)
 
-annotations = json.load(open('data/dataset_coco.json'))['images']
+def process_one_split(json_path, split_name):
+    print(f"\n--- Đang xử lý tập {split_name} ---")
+    if not os.path.exists(json_path):
+        print(f"Bỏ qua: Không tìm thấy {json_path}")
+        return
 
-def load_data():
-    data = {'train': [], 'val': []}
+    with open(json_path, 'r', encoding='utf-8') as f:
+        data = json.load(f)
+        annotations = data['images']
 
-    for item in annotations:
-        file_name = item['filename'].split('_')[-1]
-        if item['split'] == 'train' or item['split'] == 'restval':
-            data['train'].append({'file_name': file_name, 'cocoid': item['cocoid']})
-        elif item['split'] == 'val':
-            data['val'].append({'file_name': file_name, 'cocoid': item['cocoid']})
-    return data
+    # Filter by split if using merged file
+    annotations = [item for item in annotations if item['split'] == split_name]
 
-def encode_split(data, split):
-    df = pd.DataFrame(data[split])
+    if not annotations:
+        print(f"Không tìm thấy dữ liệu cho split '{split_name}'. Kiểm tra lại file JSON.")
+        return
 
-    bs = 256
-    h5py_file = h5py.File(features_dir + '{}.hdf5'.format(split), 'w')
-    for idx in tqdm(range(0, len(df), bs)):
-        cocoids = df['cocoid'][idx:idx + bs]
-        file_names = df['file_name'][idx:idx + bs]
-        images = [Image.open(data_dir + file_name).convert("RGB") for file_name in file_names]
+    # Tạo DataFrame
+    data_list = [{'file_name': item['filename'], 'cocoid': item['cocoid']} for item in annotations]
+    df = pd.DataFrame(data_list)
+    bs = 128 
+    
+    output_file = os.path.join(features_dir, f'{split_name}.hdf5')
+    h5py_file = h5py.File(output_file, 'w')
+    
+    count_success = 0 
+    
+    # Pre-calculate paths to avoid repeated joins in loop if possible, or just keep it simple
+    
+    for idx in tqdm(range(0, len(df), bs), desc=f"Encoding {split_name}"):
+        batch_df = df[idx:idx + bs]
+        cocoids = batch_df['cocoid'].tolist()
+        file_names = batch_df['file_name'].tolist()
+        
+        images = []
+        valid_cocoids = []
+        
+        for cocoid, f_name in zip(cocoids, file_names):
+            # --- TỰ ĐỘNG TÌM ĐƯỜNG DẪN ĐÚNG ---
+            possible_paths = [
+                os.path.join(data_dir, f_name),
+                os.path.join(data_dir, "train2017", f_name),
+                os.path.join(data_dir, "val2017", f_name),
+                os.path.join(data_dir, "train2017", "train2017", f_name), 
+                os.path.join(data_dir, "val2017", "val2017", f_name), # Cho tập Val bị lồng
+                os.path.join(alt_data_dir, "test2017", f_name), # Check test2017 in alt dir
+                os.path.join(alt_data_dir, f_name)
+            ]
+            
+            img_path = None
+            for p in possible_paths:
+                if os.path.exists(p):
+                    img_path = p
+                    break
+            
+            if img_path:
+                try:
+                    images.append(Image.open(img_path).convert("RGB"))
+                    valid_cocoids.append(cocoid)
+                    count_success += 1
+                except:
+                    pass
+            # else:
+            #     print(f"Warning: Image not found {f_name}")
+
+        if not images: continue
+
         with torch.no_grad(): 
             pixel_values = feature_extractor(images, return_tensors='pt').pixel_values.to(device)
             encodings = clip_encoder(pixel_values=pixel_values).last_hidden_state.cpu().numpy() 
-        for cocoid, encoding in zip(cocoids, encodings):
+
+        for cocoid, encoding in zip(valid_cocoids, encodings):
             h5py_file.create_dataset(str(cocoid), (50, 768), data=encoding)
+            
+    h5py_file.close()
+    print(f"-> Hoàn tất {split_name}. Thành công: {count_success}/{len(df)} ảnh.")
 
-data = load_data()
-
-encode_split(data, 'train')
-encode_split(data, 'val')
+# Chạy tạo features cho tập TEST (hoặc các tập khác nếu cần)
+# process_one_split(merged_json_path, 'train')
+# process_one_split(merged_json_path, 'val')
+process_one_split(merged_json_path, 'test')

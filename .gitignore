@@ -127,3 +127,16 @@ dmypy.json
 
 # Pyre type checker
 .pyre/
+
+# Dữ liệu dự án (Large Files)
+data/
+datastore/
+features/
+experiments/
+*.pt
+*.hdf5
+*.json
+!requirements.txt
+!*.ipynb
+!*.py
+UIT-ViIC-20200417T021508Z-001

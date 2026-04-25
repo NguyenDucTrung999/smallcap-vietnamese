@@ -5,7 +5,7 @@ import argparse
 os.environ["WANDB_DISABLED"] = "true"
 
 from transformers.models.auto.configuration_auto import AutoConfig
-from transformers import AutoTokenizer, CLIPFeatureExtractor, AutoModel, AutoModelForCausalLM
+from transformers import AutoTokenizer, CLIPImageProcessor, AutoModel, AutoModelForCausalLM
 from transformers import Seq2SeqTrainer, default_data_collator, Seq2SeqTrainingArguments
 
 from transformers import VisionEncoderDecoderModel, CLIPModel, CLIPVisionModel,EncoderDecoderModel
@@ -47,7 +47,7 @@ def get_model_and_auxiliaries(args):
     # create and configure model
     cross_attention_reduce_factor = PARAMS2REDUCE_FACTOR[args.attention_size]
 
-    feature_extractor = CLIPFeatureExtractor.from_pretrained(args.encoder_name)
+    feature_extractor = CLIPImageProcessor.from_pretrained(args.encoder_name)
     tokenizer = AutoTokenizer.from_pretrained(args.decoder_name)
     tokenizer.pad_token = PAD_TOKEN
     tokenizer.eos_token = EOS_TOKEN
@@ -91,7 +91,7 @@ def get_model_and_auxiliaries(args):
 
 def get_data(tokenizer, max_length, args):
 
-    data = load_data_for_training(args.annotations_path, args.captions_path)
+    data = load_data_for_training(args.annotations_path, args.captions_path, args.entities_path, args.actions_path)
     train_df = pd.DataFrame(data['train'])
 
     if args.ablation_visual:
@@ -111,20 +111,44 @@ def get_data(tokenizer, max_length, args):
                             rag=not args.disable_rag,
                             template_path=args.template_path,
                             k=args.k,
+                            max_caption_length=max_length,
+                            is_train=True)
+
+    eval_dataset = None
+    if 'test' in data and len(data['test']) > 0:
+        val_df = pd.DataFrame(data['test'])
+        if args.ablation_visual:
+             eval_dataset = AblationFeaturesDataset(
+                            df=val_df,
+                            features_path=os.path.join(args.features_dir,'test.hdf5'), # Use test features
+                            tokenizer=tokenizer,
+                            rag=not args.disable_rag,
+                            template_path=args.template_path,
+                            k=args.k,
+                            max_caption_length=max_length)
+        else:
+            eval_dataset = TrainDataset(
+                            df=val_df,
+                            features_path=os.path.join(args.features_dir,'test.hdf5'), # Use test features
+                            tokenizer=tokenizer,
+                            rag=not args.disable_rag,
+                            template_path=args.template_path,
+                            k=args.k,
                             max_caption_length=max_length)
 
-    return train_dataset
+    return train_dataset, eval_dataset
 
 def main(args):
 
     model, tokenizer, feature_extractor = get_model_and_auxiliaries(args)
-    train_dataset = get_data(tokenizer, model.config.max_length, args)
+    train_dataset, eval_dataset = get_data(tokenizer, model.config.max_length, args)
 
     model_type = 'norag' if args.disable_rag else 'rag'
+    safe_decoder_name = args.decoder_name.replace('/', '_')
     if args.ablation_visual:
-        output_dir = '{}_{}M_{}_ablation'.format(model_type, args.attention_size, args.decoder_name)
+        output_dir = '{}_{}M_{}_ablation'.format(model_type, args.attention_size, safe_decoder_name)
     else:
-        output_dir = '{}_{}M_{}'.format(model_type, args.attention_size, args.decoder_name)
+        output_dir = '{}_{}M_{}'.format(model_type, args.attention_size, safe_decoder_name)
 
     output_dir = os.path.join(args.experiments_dir, output_dir)
     
@@ -136,7 +160,8 @@ def main(args):
         fp16=True,
         save_strategy="epoch",
         save_total_limit=args.n_epochs, 
-        logging_strategy="epoch", 
+        logging_strategy="epoch",
+        evaluation_strategy="epoch" if eval_dataset else "no",
         output_dir=output_dir, 
         overwrite_output_dir=True, 
     )
@@ -146,6 +171,7 @@ def main(args):
         args=training_args,
         data_collator=default_data_collator, 
         train_dataset=train_dataset,
+        eval_dataset=eval_dataset,
         tokenizer=feature_extractor,
     )
 
@@ -154,7 +180,7 @@ def main(args):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='Model Training')
     parser.add_argument("--features_dir", type=str, default="features/", help="Directory where cached input image features are stored")
-    parser.add_argument("--annotations_path", type=str, default="data/dataset_coco.json", help="JSON file with annotations in Karpathy splits")
+    parser.add_argument("--annotations_path", type=str, default="data/Newannotations/dataset_coco_vi.json", help="JSON file with annotations in Karpathy splits")
     parser.add_argument("--experiments_dir", type=str, default="experiments/", help="Directory where trained models will be saved")
 
     parser.add_argument("--encoder_name", type=str, default="openai/clip-vit-base-patch32", help="Encoder name as found of HuggingFace or stored locally")
@@ -164,8 +190,10 @@ if __name__ == '__main__':
 
     parser.add_argument("--disable_rag", action="store_true", default=False, help="Disable retrieval augmentation")
     parser.add_argument("--k", type=int, default=4, help="Number of retrieved captions to use in prefix")
-    parser.add_argument("--retrieval_encoder", type=str, default="RN50x64", help="Visual encoder used for retieving captions")
-    parser.add_argument("--captions_path", type=str, default="data/retrieved_caps_resnet50x64.json", help="JSON file with retrieved captions")
+    parser.add_argument("--retrieval_encoder", type=str, default="ViT-B/32", help="Visual encoder used for retieving captions")
+    parser.add_argument("--captions_path", type=str, default="data/retrieved_caps_vitb32.json", help="JSON file with retrieved captions")
+    parser.add_argument("--entities_path", type=str, default="data/Newannotations/yolo_entities.json", help="JSON file with extracted YOLO entities")
+    parser.add_argument("--actions_path", type=str, default="data/Newannotations/action_labels.json", help="JSON file with extracted ActionCLIP labels")
     parser.add_argument("--template_path", type=str, default="src/template.txt", help="TXT file with template")
 
     parser.add_argument("--n_epochs", type=int, default=10, help="Number of training epochs")

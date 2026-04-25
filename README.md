@@ -1,4 +1,15 @@
-# SmallCap
+# SmallCap - Vietnamese Version
+
+Dự án này là phiên bản tùy chỉnh của mô hình **SmallCap** dành cho bài toán Image Captioning bằng **Tiếng Việt**.
+
+## 🇻🇳 Các cải tiến cho Tiếng Việt
+*   Hỗ trợ tạo mô tả ảnh bằng Tiếng Việt.
+*   Tích hợp Retrieval-Augmented Generation (RAG) với cơ sở dữ liệu Tiếng Việt.
+*   Đã cập nhật tệp `requirements.txt` và `.gitignore` để sẵn sàng cho GitHub.
+
+---
+
+# SmallCap (Original)
 
 > We now have a demo, check it out: https://huggingface.co/spaces/RitaParadaRamos/SmallCapDemo :v:
 

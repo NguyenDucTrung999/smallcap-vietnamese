@@ -27,7 +27,7 @@ from packaging import version
 from torch import nn
 from torch.nn import BCEWithLogitsLoss, CrossEntropyLoss, MSELoss
 
-from transformers.models.gpt2.modeling_gpt2 import load_tf_weights_in_gpt2, GPT2LMHeadModel, GPT2MLP, GPT2Attention, GPT2Block, GPT2Model 
+from transformers.models.gpt2.modeling_gpt2 import GPT2LMHeadModel, GPT2MLP, GPT2Attention, GPT2Block, GPT2Model 
 
 from transformers.models.opt.modeling_opt import OPTForCausalLM, OPTAttention, OPTDecoderLayer, OPTModel, OPTDecoder 
 
@@ -46,13 +46,13 @@ from transformers.modeling_outputs import (
     SequenceClassifierOutputWithPast,
 )
 
-from transformers.modeling_utils import PreTrainedModel, SequenceSummary
-from transformers.pytorch_utils import Conv1D, find_pruneable_heads_and_indices, prune_conv1d_layer
+from transformers.modeling_utils import PreTrainedModel
+from transformers.pytorch_utils import Conv1D
 from transformers.utils import (
     ModelOutput,
     logging,
 )
-from transformers.utils.model_parallel_utils import assert_device_map, get_device_map
+
 from transformers.models.opt.configuration_opt import OPTConfig
 
 
